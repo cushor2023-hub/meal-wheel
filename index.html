@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>今天吃什麼輪盤</title>
+  <style>
+    :root {
+      --bg: #fff8ed;
+      --ink: #23211d;
+      --muted: #766d62;
+      --panel: #fffdf8;
+      --line: #ded0bd;
+      --red: #d84f38;
+      --green: #27745c;
+      --yellow: #f1b84a;
+      --blue: #386fa4;
+      --shadow: 0 18px 45px rgba(63, 45, 24, .16);
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 10%, rgba(216, 79, 56, .16), transparent 28%),
+        radial-gradient(circle at 82% 14%, rgba(39, 116, 92, .14), transparent 28%),
+        linear-gradient(135deg, #fff8ed 0%, #f7ead8 100%);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(310px, 420px);
+      gap: 28px;
+      align-items: center;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px;
+    }
+
+    .stage {
+      display: grid;
+      gap: 22px;
+      justify-items: center;
+    }
+
+    .brand {
+      width: min(720px, 100%);
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: end;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 5vw, 62px);
+      line-height: .98;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .bowl {
+      width: 124px;
+      min-width: 124px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #fdf3df;
+      box-shadow: inset 0 -10px 0 rgba(216, 79, 56, .14), var(--shadow);
+      font-size: 58px;
+    }
+
+    .wheel-wrap {
+      position: relative;
+      width: min(74vmin, 620px);
+      min-width: 300px;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -3px;
+      left: 50%;
+      z-index: 5;
+      width: 0;
+      height: 0;
+      border-left: 22px solid transparent;
+      border-right: 22px solid transparent;
+      border-top: 48px solid var(--red);
+      transform: translateX(-50%);
+      filter: drop-shadow(0 7px 5px rgba(44, 28, 14, .22));
+    }
+
+    .wheel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: conic-gradient(var(--red), var(--yellow), var(--green), var(--blue), var(--red));
+      border: 12px solid #fffdf8;
+      box-shadow: var(--shadow), inset 0 0 0 2px rgba(35, 33, 29, .08);
+      transition: transform 4.6s cubic-bezier(.09, .72, .12, 1);
+      overflow: hidden;
+    }
+
+    .wheel::after {
+      content: "";
+      position: absolute;
+      inset: 50%;
+      width: 118px;
+      height: 118px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #fffdf8;
+      box-shadow: 0 8px 20px rgba(44, 28, 14, .18);
+    }
+
+    .label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 45%;
+      height: 26px;
+      transform-origin: left center;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 18px;
+      color: #fffdf8;
+      font-size: clamp(12px, 2.15vmin, 18px);
+      font-weight: 800;
+      text-shadow: 0 1px 3px rgba(35, 33, 29, .42);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .hub {
+      position: absolute;
+      z-index: 4;
+      width: 98px;
+      aspect-ratio: 1;
+      border: 0;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fffdf8;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 12px 24px rgba(35, 33, 29, .26);
+      transition: transform .16s ease, background .16s ease;
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .hub:hover { transform: scale(1.05); background: #3a332c; }
+    .hub:active { transform: scale(.98); }
+    .hub:disabled { cursor: wait; opacity: .72; }
+
+    .result {
+      width: min(720px, 100%);
+      min-height: 88px;
+      border: 2px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 253, 248, .82);
+      display: grid;
+      place-items: center;
+      padding: 16px 22px;
+      text-align: center;
+      box-shadow: 0 10px 24px rgba(63, 45, 24, .08);
+    }
+
+    .result strong {
+      color: var(--red);
+      font-size: clamp(28px, 4vw, 42px);
+    }
+
+    .panel {
+      align-self: stretch;
+      min-height: 620px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 253, 248, .9);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f6ead9;
+    }
+
+    .tab {
+      border: 0;
+      border-radius: 6px;
+      padding: 11px 8px;
+      background: transparent;
+      cursor: pointer;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .tab[aria-selected="true"] {
+      background: var(--green);
+      color: #fffdf8;
+      box-shadow: 0 8px 16px rgba(39, 116, 92, .24);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 9px;
+    }
+
+    .actions input {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .add {
+      border: 0;
+      border-radius: 8px;
+      background: var(--red);
+      color: #fffdf8;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 900;
+    }
+
+    .tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .ghost {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fffdf8;
+      color: var(--ink);
+      padding: 11px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .food-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-content: flex-start;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+      overflow: auto;
+      max-height: 290px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      padding: 7px 8px 7px 12px;
+      font-weight: 700;
+      color: #3a332c;
+    }
+
+    .remove {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      background: #f0e1ce;
+      color: #766d62;
+      cursor: pointer;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .history {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+    }
+
+    .history h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .history ol {
+      margin: 0;
+      padding-left: 22px;
+      color: var(--muted);
+      display: grid;
+      gap: 6px;
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+        padding: 22px;
+      }
+
+      .brand {
+        align-items: center;
+      }
+
+      .bowl {
+        width: 82px;
+        min-width: 82px;
+        font-size: 42px;
+      }
+
+      .panel {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .app { padding: 16px; gap: 20px; }
+      .brand { align-items: start; }
+      .bowl { display: none; }
+      .wheel-wrap { width: 94vw; min-width: 0; }
+      .hub { width: 82px; font-size: 17px; }
+      .wheel::after { width: 100px; height: 100px; }
+      .label { font-size: 11px; padding-right: 9px; }
+      .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="stage" aria-label="隨機輪盤">
+      <div class="brand">
+        <div>
+          <h1>今天吃什麼</h1>
+          <p class="subtitle" id="mealHint">早餐輪盤已準備好，轉一下讓命運點餐。</p>
+        </div>
+        <div class="bowl" aria-hidden="true">🍜</div>
+      </div>
+
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden="true"></div>
+        <div class="wheel" id="wheel"></div>
+        <button class="hub" id="spinButton" type="button">開轉</button>
+      </div>
+
+      <div class="result" aria-live="polite">
+        <span id="resultText">選一餐，按下開轉</span>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="餐點設定">
+      <div class="tabs" role="tablist" aria-label="選擇餐別">
+        <button class="tab" type="button" data-meal="breakfast" aria-selected="true">早餐</button>
+        <button class="tab" type="button" data-meal="lunch" aria-selected="false">午餐</button>
+        <button class="tab" type="button" data-meal="dinner" aria-selected="false">晚餐</button>
+      </div>
+
+      <form class="actions" id="addForm">
+        <input id="foodInput" type="text" maxlength="18" placeholder="加入想吃的餐點，例如：肉燥飯">
+        <button class="add" type="submit">加入</button>
+      </form>
+
+      <div class="tools">
+        <button class="ghost" id="resetMeal" type="button">重設本餐</button>
+        <button class="ghost" id="clearHistory" type="button">清除紀錄</button>
+      </div>
+
+      <ul class="food-list" id="foodList" aria-label="目前輪盤內容"></ul>
+
+      <div class="history">
+        <h2>最近抽到</h2>
+        <ol id="historyList">
+          <li>還沒有紀錄</li>
+        </ol>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const defaults = {
+      breakfast: [
+        "蛋餅", "飯糰", "燒餅油條", "蘿蔔糕", "鐵板麵", "鹹豆漿",
+        "小籠包", "刈包", "肉包豆漿", "蔥抓餅", "鮪魚蛋吐司", "清粥小菜"
+      ],
+      lunch: [
+        "滷肉飯", "雞肉飯", "牛肉麵", "排骨便當", "控肉飯", "鍋燒意麵",
+        "水餃酸辣湯", "蚵仔麵線", "炒飯", "咖哩飯", "鴨肉飯", "鹽酥雞便當"
+      ],
+      dinner: [
+        "火鍋", "熱炒", "三杯雞", "麻辣燙", "羊肉爐", "薑母鴨",
+        "牛排鐵板麵", "鹽水雞", "臭豆腐", "海鮮粥", "滷味", "日式拉麵"
+      ]
+    };
+
+    const mealNames = {
+      breakfast: "早餐",
+      lunch: "午餐",
+      dinner: "晚餐"
+    };
+
+    const colors = ["#d84f38", "#f1b84a", "#27745c", "#386fa4", "#9a5b2f", "#c84f77"];
+    const wheel = document.querySelector("#wheel");
+    const spinButton = document.querySelector("#spinButton");
+    const resultText = document.querySelector("#resultText");
+    const foodList = document.querySelector("#foodList");
+    const historyList = document.querySelector("#historyList");
+    const foodInput = document.querySelector("#foodInput");
+    const mealHint = document.querySelector("#mealHint");
+    const state = loadState();
+    let currentMeal = "breakfast";
+    let rotation = 0;
+    let spinning = false;
+    const pointerAngle = 0;
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("taiwanMealWheel"));
+        if (saved && saved.foods && saved.history) return saved;
+      } catch (error) {}
+      return {
+        foods: structuredClone(defaults),
+        history: []
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem("taiwanMealWheel", JSON.stringify(state));
+    }
+
+    function render() {
+      renderTabs();
+      renderWheel();
+      renderList();
+      renderHistory();
+      mealHint.textContent = `${mealNames[currentMeal]}輪盤已準備好，轉一下讓命運點餐。`;
+    }
+
+    function renderTabs() {
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.setAttribute("aria-selected", tab.dataset.meal === currentMeal ? "true" : "false");
+      });
+    }
+
+    function renderWheel() {
+      const foods = state.foods[currentMeal];
+      const step = 360 / foods.length;
+      const gradient = foods.map((_, index) => {
+        const start = index * step;
+        const end = (index + 1) * step;
+        return `${colors[index % colors.length]} ${start}deg ${end}deg`;
+      }).join(", ");
+
+      wheel.style.background = `conic-gradient(${gradient})`;
+      wheel.querySelectorAll(".label").forEach((label) => label.remove());
+
+      foods.forEach((food, index) => {
+        const label = document.createElement("span");
+        label.className = "label";
+        label.textContent = food;
+        label.style.transform = `rotate(${index * step + step / 2}deg) translateY(-50%)`;
+        wheel.appendChild(label);
+      });
+    }
+
+    function normalizeAngle(angle) {
+      return ((angle % 360) + 360) % 360;
+    }
+
+    function getPointedIndex(angle, itemCount) {
+      const step = 360 / itemCount;
+      const wheelAngleUnderPointer = normalizeAngle(pointerAngle - normalizeAngle(angle));
+      return Math.floor((wheelAngleUnderPointer + 0.0001) / step) % itemCount;
+    }
+
+    function getVisuallyPointedIndex(fallbackIndex) {
+      const labels = [...wheel.querySelectorAll(".label")];
+      const wheelRect = wheel.getBoundingClientRect();
+      const centerX = wheelRect.left + wheelRect.width / 2;
+      const centerY = wheelRect.top + wheelRect.height / 2;
+      const pointerRadians = -Math.PI / 2;
+
+      let closestIndex = fallbackIndex;
+      let closestDistance = Infinity;
+
+      labels.forEach((label, index) => {
+        const rect = label.getBoundingClientRect();
+        const labelX = rect.left + rect.width / 2;
+        const labelY = rect.top + rect.height / 2;
+        const labelRadians = Math.atan2(labelY - centerY, labelX - centerX);
+        const distance = Math.abs(Math.atan2(
+          Math.sin(labelRadians - pointerRadians),
+          Math.cos(labelRadians - pointerRadians)
+        ));
+
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closestIndex = index;
+        }
+      });
+
+      return closestIndex;
+    }
+
+    function renderList() {
+      foodList.innerHTML = "";
+      state.foods[currentMeal].forEach((food, index) => {
+        const item = document.createElement("li");
+        item.className = "chip";
+        item.innerHTML = `<span>${escapeHtml(food)}</span>`;
+        const remove = document.createElement("button");
+        remove.className = "remove";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `移除 ${food}`);
+        remove.addEventListener("click", () => removeFood(index));
+        item.appendChild(remove);
+        foodList.appendChild(item);
+      });
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      if (state.history.length === 0) {
+        historyList.innerHTML = "<li>還沒有紀錄</li>";
+        return;
+      }
+      state.history.slice(0, 6).forEach((record) => {
+        const item = document.createElement("li");
+        item.textContent = `${record.meal}：${record.food}`;
+        historyList.appendChild(item);
+      });
+    }
+
+    function removeFood(index) {
+      if (state.foods[currentMeal].length <= 2) {
+        resultText.textContent = "輪盤至少保留 2 個選項。";
+        return;
+      }
+      state.foods[currentMeal].splice(index, 1);
+      saveState();
+      render();
+    }
+
+    function spin() {
+      if (spinning) return;
+      const foods = state.foods[currentMeal];
+      const winnerIndex = Math.floor(Math.random() * foods.length);
+      const step = 360 / foods.length;
+      const winnerCenter = winnerIndex * step + step / 2;
+      const extraTurns = 5 + Math.floor(Math.random() * 3);
+      const currentAngle = normalizeAngle(rotation);
+      const targetAngle = normalizeAngle(pointerAngle - winnerCenter);
+      const target = extraTurns * 360 + ((targetAngle - currentAngle + 360) % 360);
+      let spinFinished = false;
+
+      spinning = true;
+      spinButton.disabled = true;
+      resultText.textContent = "轉動中...";
+
+      const finishSpin = () => {
+        if (spinFinished) return;
+        spinFinished = true;
+        const pointedIndex = getVisuallyPointedIndex(getPointedIndex(rotation, foods.length));
+        const food = foods[pointedIndex];
+        resultText.innerHTML = `就吃 <strong>${escapeHtml(food)}</strong>`;
+        state.history.unshift({ meal: mealNames[currentMeal], food });
+        state.history = state.history.slice(0, 12);
+        saveState();
+        renderHistory();
+        rotation = normalizeAngle(rotation);
+        wheel.style.transition = "none";
+        wheel.style.transform = `rotate(${rotation}deg)`;
+        wheel.offsetHeight;
+        wheel.style.transition = "";
+        spinning = false;
+        spinButton.disabled = false;
+      };
+
+      wheel.addEventListener("transitionend", finishSpin, { once: true });
+      rotation += target;
+      wheel.style.transform = `rotate(${rotation}deg)`;
+      window.setTimeout(finishSpin, 4900);
+    }
+
+    function addFood(event) {
+      event.preventDefault();
+      const value = foodInput.value.trim();
+      if (!value) return;
+      if (state.foods[currentMeal].includes(value)) {
+        resultText.textContent = `${value} 已經在輪盤裡。`;
+        foodInput.select();
+        return;
+      }
+      state.foods[currentMeal].push(value);
+      foodInput.value = "";
+      saveState();
+      render();
+    }
+
+    function resetMeal() {
+      state.foods[currentMeal] = [...defaults[currentMeal]];
+      saveState();
+      render();
+      resultText.textContent = `${mealNames[currentMeal]}清單已重設。`;
+    }
+
+    function clearHistory() {
+      state.history = [];
+      saveState();
+      renderHistory();
+      resultText.textContent = "抽選紀錄已清除。";
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        currentMeal = tab.dataset.meal;
+        resultText.textContent = `現在是${mealNames[currentMeal]}輪盤。`;
+        render();
+      });
+    });
+
+    document.querySelector("#addForm").addEventListener("submit", addFood);
+    document.querySelector("#resetMeal").addEventListener("click", resetMeal);
+    document.querySelector("#clearHistory").addEventListener("click", clearHistory);
+    spinButton.addEventListener("click", spin);
+
+    render();
+  </script>
+</body>
+</html>
